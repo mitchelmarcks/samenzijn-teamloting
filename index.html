@@ -48,10 +48,10 @@
 
     <section class="show-screen" id="showScreen">
       <header class="show-header">
-        <div>
+        <div class="show-brand">
           <p class="eyebrow">SamenZijn 2027</p>
-          <h1>De teamindeling</h1>
         </div>
+        <h1>Teamloting</h1>
         <div class="show-actions">
           <button class="button button-secondary" id="manageParticipantsButton" type="button">Beheer</button>
           <button class="button button-secondary" id="fullscreenButton" type="button">Volledig scherm</button>
@@ -62,7 +62,6 @@
 
       <section class="reveal-panel" aria-live="polite" aria-atomic="true">
         <p class="reveal-kicker" id="revealKicker">Klaar voor de eerste naam?</p>
-        <p class="reveal-name" id="revealName">SamenZijn</p>
         <p class="reveal-assignment" id="revealAssignment">De captains komen als eerste aan bod.</p>
         <button class="button button-primary reveal-button" id="revealButton" type="button" disabled>
           Eerst de teamindeling opslaan
@@ -72,6 +71,15 @@
           <div class="progress-bar" id="progressBar"></div>
         </div>
         <p class="progress-text" id="progressText">0 van 0 namen</p>
+      </section>
+
+      <section class="draw-overlay" id="drawOverlay" aria-live="polite" aria-atomic="true" hidden>
+        <div class="draw-overlay-card">
+          <p class="draw-overlay-kicker" id="drawOverlayKicker">De volgende naam</p>
+          <p class="draw-overlay-name" id="drawOverlayName"></p>
+          <p class="draw-overlay-team" id="drawOverlayTeam"></p>
+        </div>
+        <div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
       </section>
     </section>
   </main>

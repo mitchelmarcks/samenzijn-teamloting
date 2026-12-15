@@ -23,18 +23,23 @@ const emptyParticipants = document.getElementById("emptyParticipants");
 const fullscreenButton = document.getElementById("fullscreenButton");
 const teamsBoard = document.getElementById("teamsBoard");
 const revealKicker = document.getElementById("revealKicker");
-const revealName = document.getElementById("revealName");
 const revealAssignment = document.getElementById("revealAssignment");
 const revealButton = document.getElementById("revealButton");
 const keyboardHint = document.getElementById("keyboardHint");
 const progressBar = document.getElementById("progressBar");
 const progressText = document.getElementById("progressText");
+const drawOverlay = document.getElementById("drawOverlay");
+const drawOverlayKicker = document.getElementById("drawOverlayKicker");
+const drawOverlayName = document.getElementById("drawOverlayName");
+const drawOverlayTeam = document.getElementById("drawOverlayTeam");
+const confettiLayer = document.getElementById("confettiLayer");
 
 let roster = null;
 let revealQueue = [];
 let revealedCount = 0;
 let isSpinning = false;
 let spinTimer = null;
+let completionTimer = null;
 
 function renderSetupFields(savedRoster = null) {
   teamSetupGrid.replaceChildren();
@@ -178,6 +183,44 @@ function updateProgress() {
   progressText.textContent = `${revealedCount} van ${total} namen`;
 }
 
+function setOverlayName(name) {
+  drawOverlayName.textContent = name;
+  drawOverlayName.style.fontSize = "";
+
+  const availableWidth = drawOverlayName.clientWidth;
+  const textWidth = drawOverlayName.scrollWidth;
+  if (availableWidth > 0 && textWidth > availableWidth) {
+    const currentFontSize = Number.parseFloat(window.getComputedStyle(drawOverlayName).fontSize);
+    drawOverlayName.style.fontSize = `${currentFontSize * (availableWidth / textWidth) * 0.96}px`;
+  }
+}
+
+function createConfetti() {
+  const colors = ["#f2c65d", "#8fd4a3", "#f7f8ef", "#eb846c", "#75bce8"];
+  const pieceCount = 150;
+  confettiLayer.replaceChildren();
+
+  for (let index = 0; index < pieceCount; index += 1) {
+    const piece = document.createElement("span");
+    const horizontalStart = Math.round(((index + Math.random()) / pieceCount) * window.innerWidth);
+    const horizontalDrift = Math.round((Math.random() - 0.5) * 280);
+    piece.className = "confetti-piece";
+    piece.style.setProperty("--confetti-start-x", `${horizontalStart}px`);
+    piece.style.setProperty("--confetti-drift", `${horizontalDrift}px`);
+    piece.style.setProperty("--confetti-delay", `${Math.random() * 350}ms`);
+    piece.style.setProperty("--confetti-color", colors[index % colors.length]);
+    piece.style.setProperty("--confetti-size", `${8 + Math.random() * 10}px`);
+    piece.style.setProperty("--confetti-length", `${14 + Math.random() * 18}px`);
+    confettiLayer.append(piece);
+  }
+}
+
+function fitPresentationToViewport() {
+  if (!drawOverlay.hidden) {
+    setOverlayName(drawOverlayName.textContent);
+  }
+}
+
 function returnToPresentation() {
   setupScreen.hidden = true;
   participantsScreen.hidden = true;
@@ -192,7 +235,6 @@ function showPresentation() {
   revealQueue = createRevealQueue(roster);
   revealedCount = 0;
   revealKicker.textContent = "Klaar voor de eerste naam?";
-  revealName.textContent = "SamenZijn";
   revealAssignment.textContent = "De captains komen als eerste aan bod.";
   revealButton.disabled = revealQueue.length === 0;
   revealButton.textContent = revealQueue.length ? "Start de teamindeling" : "Er zijn nog geen namen ingevuld";
@@ -223,20 +265,21 @@ function showPrivateSetup() {
   formError.hidden = true;
 }
 
-function getNamesForCurrentRound(current) {
+function getRemainingNames() {
   return revealQueue
     .slice(revealedCount)
-    .filter((entry) => entry.role === current.role)
     .map((entry) => entry.name);
 }
 
 function addRevealedMember(entry) {
   const list = document.getElementById(`members-${entry.teamId}`);
   const listItem = document.createElement("li");
-  listItem.textContent = entry.name;
   if (entry.role === "captain") {
     listItem.className = "captain";
     listItem.setAttribute("aria-label", `${entry.name}, teamcaptain`);
+    listItem.textContent = `${entry.name} (C)`;
+  } else {
+    listItem.textContent = entry.name;
   }
   list.append(listItem);
 }
@@ -251,41 +294,62 @@ function revealNextName() {
   }
 
   const selected = revealQueue[revealedCount];
-  const candidates = getNamesForCurrentRound(selected);
+  const candidates = getRemainingNames();
+  for (let index = candidates.length - 1; index > 0; index -= 1) {
+    const randomIndex = Math.floor(Math.random() * (index + 1));
+    [candidates[index], candidates[randomIndex]] = [candidates[randomIndex], candidates[index]];
+  }
+
   const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const duration = prefersReducedMotion ? 250 : 1900;
-  const interval = prefersReducedMotion ? 80 : 65;
+  const duration = 3800;
+  const interval = Math.min(prefersReducedMotion ? 180 : 120, duration / candidates.length);
   const startedAt = Date.now();
+  let spinIndex = 0;
 
   isSpinning = true;
   revealButton.disabled = true;
-  revealName.classList.add("is-spinning");
+  drawOverlay.hidden = false;
+  drawOverlay.classList.remove("is-celebrating");
+  drawOverlayKicker.textContent = "De volgende naam";
+  drawOverlayTeam.textContent = "";
+  setOverlayName(candidates[0]);
   revealKicker.textContent = selected.role === "captain" ? "De teamcaptains" : "De teamleden";
   revealAssignment.textContent = "De namen draaien...";
 
   spinTimer = window.setInterval(() => {
-    const randomName = candidates[Math.floor(Math.random() * candidates.length)];
-    revealName.textContent = randomName;
+    setOverlayName(candidates[spinIndex % candidates.length]);
+    spinIndex += 1;
 
     if (Date.now() - startedAt >= duration) {
       window.clearInterval(spinTimer);
       spinTimer = null;
-      revealName.textContent = selected.name;
-      revealName.classList.remove("is-spinning");
-      revealAssignment.textContent = `${selected.name} hoort bij team ${selected.teamName}`;
-      addRevealedMember(selected);
-      revealedCount += 1;
-      updateProgress();
-      isSpinning = false;
+      drawOverlay.classList.add("is-celebrating");
+      drawOverlayKicker.textContent = "De naam is gevallen";
+      setOverlayName(selected.name);
+      drawOverlayTeam.textContent = `Team ${selected.teamName}`;
+      createConfetti();
+      revealAssignment.textContent = selected.role === "captain"
+        ? `${selected.name} is captain van team ${selected.teamName}`
+        : `${selected.name} hoort bij team ${selected.teamName}`;
+      completionTimer = window.setTimeout(() => {
+        drawOverlay.hidden = true;
+        drawOverlay.classList.remove("is-celebrating");
+        confettiLayer.replaceChildren();
+        addRevealedMember(selected);
+        revealedCount += 1;
+        updateProgress();
+        isSpinning = false;
+        completionTimer = null;
 
-      if (revealedCount === revealQueue.length) {
-        revealKicker.textContent = "De teamindeling is compleet";
-        revealButton.textContent = "Alle namen zijn bekend";
-        keyboardHint.hidden = true;
-      } else {
-        revealButton.disabled = false;
-        revealButton.textContent = "Volgende naam";
-      }
+        if (revealedCount === revealQueue.length) {
+          revealKicker.textContent = "De teamindeling is compleet";
+          revealButton.textContent = "Alle namen zijn bekend";
+          keyboardHint.hidden = true;
+        } else {
+          revealButton.disabled = false;
+          revealButton.textContent = "Volgende naam";
+        }
+      }, 4000);
     }
   }, interval);
 }
@@ -386,6 +450,8 @@ document.addEventListener("keydown", (event) => {
 manageParticipantsButton.addEventListener("click", showParticipants);
 backToParticipantsButton.addEventListener("click", showParticipants);
 backToPresentationButton.addEventListener("click", returnToPresentation);
+
+window.addEventListener("resize", fitPresentationToViewport);
 
 renderSetupFields();
 renderTeams();

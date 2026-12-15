@@ -1,6 +1,6 @@
 # samenzijn-teamloting
 
-Team loting tool: een offline presentatietool voor de teamindeling van SamenZijn. De vier landenteams blijven zichtbaar; iedere klik of druk op de spatiebalk laat een naam doorrollen en onthult daarna de vooraf vastgelegde teamtoewijzing.
+Team loting tool: een offline presentatietool voor de teamindeling van SamenZijn. De vier landenteams blijven zichtbaar; iedere klik of druk op de spatiebalk opent een schermvullende namenanimatie. Na ongeveer vier seconden verschijnt de vooraf vastgelegde naam met een korte confettiviering. Daarna wordt die aan het team toegevoegd.
 
 ## Starten
 
@@ -26,7 +26,7 @@ De teamindeling wordt in lokale browseropslag op dit apparaat bewaard. **Er word
 - Sluit andere vensters en open de tool op het scherm dat je wilt projecteren.
 - Klik op **Volledig scherm** of gebruik de volledig-schermmodus van de browser.
 - De knop **Beheer** toont alleen de deelnemerslijst zonder teamindeling.
-- Klik op **Start de teamindeling**; daarna werkt de spatiebalk voor iedere volgende naam.
+- Klik op **Start de teamindeling**; daarna werkt de spatiebalk voor iedere volgende naam. Bij elke druk draaien alle namen die nog niet aan bod zijn gekomen ongeveer vier seconden in een overlay voorbij. De naam blijft na de trekking even in beeld met confetti en wordt daarna aan het team toegevoegd.
 - De presentatie onthult de vooraf ingestelde lijstvolgorde; de namen worden niet opnieuw willekeurig over teams verdeeld.
 
 De verborgen sneltoets is bedoeld om een toevallige klik tijdens de presentatie op te vangen, niet als beveiliging tegen iemand met technische toegang tot het apparaat. De teamindeling staat in de lokale browseropslag en de clientcode kan worden bekeken. Gebruik dit daarom niet om vertrouwelijke informatie tegen een technisch nieuwsgierige bezoeker te beveiligen.
