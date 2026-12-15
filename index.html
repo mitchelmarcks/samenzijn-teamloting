@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c2b">
+  <title>SamenZijn | Teamindeling</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main>
+    <section class="setup-screen" id="setupScreen" hidden>
+      <header class="page-header">
+        <p class="eyebrow">SamenZijn 2027</p>
+        <h1>Teamindeling voorbereiden</h1>
+        <p>Vul per land de captain en teamleden in. De volgorde binnen de teams bepaalt wie er op het scherm verschijnt.</p>
+      </header>
+
+      <div class="privacy-note">
+        <strong>Alleen lokaal:</strong> namen worden opgeslagen in deze browser op dit apparaat. Er wordt niets naar een server gestuurd.
+        Deel of commit geen exportbestand met echte deelnemersgegevens.
+      </div>
+
+      <form id="rosterForm">
+        <div class="team-setup-grid" id="teamSetupGrid"></div>
+        <p class="form-error" id="formError" role="alert" hidden></p>
+        <div class="setup-actions">
+          <button class="button button-primary" type="submit">Opslaan en naar presentatie</button>
+          <button class="button button-secondary" id="backToParticipantsButton" type="button">Terug naar deelnemerslijst</button>
+          <button class="button button-secondary" id="exportButton" type="button">Download reservekopie</button>
+          <label class="button button-secondary import-button" for="importFile">Importeer reservekopie</label>
+          <input id="importFile" type="file" accept="application/json,.json" hidden>
+        </div>
+      </form>
+    </section>
+
+    <section class="participants-screen" id="participantsScreen" hidden>
+      <header class="page-header">
+        <p class="eyebrow">SamenZijn 2027</p>
+        <h1>Deelnemerslijst</h1>
+        <p>Alle deelnemers staan hier zonder teamindeling.</p>
+      </header>
+      <ul class="participants-list" id="participantsList"></ul>
+      <p class="empty-participants" id="emptyParticipants" hidden>Er is nog geen deelnemerslijst opgeslagen.</p>
+      <button class="button button-secondary" id="backToPresentationButton" type="button">Terug naar presentatie</button>
+    </section>
+
+    <section class="show-screen" id="showScreen">
+      <header class="show-header">
+        <div>
+          <p class="eyebrow">SamenZijn 2027</p>
+          <h1>De teamindeling</h1>
+        </div>
+        <div class="show-actions">
+          <button class="button button-secondary" id="manageParticipantsButton" type="button">Beheer</button>
+          <button class="button button-secondary" id="fullscreenButton" type="button">Volledig scherm</button>
+        </div>
+      </header>
+
+      <section class="teams-board" id="teamsBoard" aria-label="De vier landenteams"></section>
+
+      <section class="reveal-panel" aria-live="polite" aria-atomic="true">
+        <p class="reveal-kicker" id="revealKicker">Klaar voor de eerste naam?</p>
+        <p class="reveal-name" id="revealName">SamenZijn</p>
+        <p class="reveal-assignment" id="revealAssignment">De captains komen als eerste aan bod.</p>
+        <button class="button button-primary reveal-button" id="revealButton" type="button" disabled>
+          Eerst de teamindeling opslaan
+        </button>
+        <p class="keyboard-hint" id="keyboardHint">De spatiebalk laat de volgende naam verschijnen</p>
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <p class="progress-text" id="progressText">0 van 0 namen</p>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
