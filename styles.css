@@ -200,6 +200,10 @@ button:focus-visible,
   margin-top: 22px;
 }
 
+.puzzle-setup-hint {
+  margin-top: 12px;
+}
+
 .button {
   min-height: 44px;
   padding: 11px 17px;
@@ -295,7 +299,7 @@ button:focus-visible,
   flex: 0 0 auto;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(10px, 1.5vw, 22px);
-  margin: clamp(20px, 3vh, 32px) auto clamp(12px, 2vh, 24px);
+  margin: clamp(36px, 5vh, 56px) auto clamp(12px, 2vh, 24px);
 }
 
 .team-card {
@@ -325,10 +329,28 @@ button:focus-visible,
   padding: clamp(8px, 1vw, 14px);
 }
 
+.team-card-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
 .team-card h2 {
-  margin-bottom: 6px;
+  min-width: 0;
+  margin: 0;
   color: var(--green-900);
   font-size: clamp(1.05rem, 2vw, 1.7rem);
+}
+
+.team-score {
+  flex: 0 0 auto;
+  margin: 0 0 0 auto;
+  color: var(--green-700);
+  font-size: clamp(0.68rem, 0.95vw, 0.9rem);
+  font-weight: 800;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .team-members {
@@ -412,12 +434,65 @@ button:focus-visible,
   text-shadow: 0 5px 32px rgba(0, 0, 0, 0.45);
 }
 
+.draw-overlay-message {
+  max-width: min(24ch, 90vw);
+  margin: 0 auto;
+  color: #fff;
+  font-size: clamp(1.8rem, 5vw, 4.5rem);
+  font-weight: 850;
+  line-height: 1.15;
+  text-wrap: balance;
+  text-shadow: 0 5px 32px rgba(0, 0, 0, 0.45);
+}
+
+.draw-overlay-image {
+  display: block;
+  width: min(620px, 80vw);
+  max-height: 36vh;
+  margin: 20px auto;
+  border-radius: 12px;
+  object-fit: contain;
+}
+
 .draw-overlay-team {
   min-height: 1.5em;
   margin: 18px 0 0;
   color: #fff;
   font-size: clamp(1.2rem, 3vw, 2.4rem);
   font-weight: 700;
+}
+
+.draw-overlay-answer {
+  margin: 18px 0 0;
+  color: var(--gold);
+  font-size: clamp(1.2rem, 3vw, 2.2rem);
+  font-weight: 800;
+}
+
+.puzzle-team-picker {
+  width: min(820px, 92vw);
+  margin: 26px auto 0;
+  color: #fff;
+}
+
+.puzzle-team-picker > p {
+  margin-bottom: 12px;
+  font-size: clamp(1rem, 2vw, 1.35rem);
+  font-weight: 700;
+}
+
+.puzzle-team-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.puzzle-team-buttons .button {
+  min-width: 0;
+}
+
+.puzzle-skip-button {
+  margin-top: 12px;
 }
 
 .draw-overlay.is-celebrating .draw-overlay-name {
@@ -451,6 +526,7 @@ button:focus-visible,
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+  transition: opacity 600ms ease, visibility 0s linear 0s;
 }
 
 .reveal-assignment {
@@ -458,6 +534,14 @@ button:focus-visible,
   margin: 10px 0 20px;
   color: #d8e9d1;
   font-size: clamp(1rem, 2vw, 1.5rem);
+  transition: opacity 600ms ease, visibility 0s linear 0s;
+}
+
+.reveal-panel.is-finalized .reveal-kicker,
+.reveal-panel.is-finalized .reveal-assignment {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 600ms ease, visibility 0s linear 600ms;
 }
 
 .reveal-button {
@@ -473,6 +557,7 @@ button:focus-visible,
 }
 
 .keyboard-hint {
+  min-height: 1.35em;
   margin: 12px 0;
   color: #b8d5c0;
   font-size: 0.9rem;
@@ -550,6 +635,10 @@ button:focus-visible,
   .team-members {
     max-height: 22vh;
   }
+
+  .puzzle-team-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 560px) {
@@ -589,7 +678,7 @@ button:focus-visible,
 
   .teams-board {
     gap: 8px;
-    margin: 12px auto;
+    margin: 24px auto 12px;
   }
 
   .team-card-body {

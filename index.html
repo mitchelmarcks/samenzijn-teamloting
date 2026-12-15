@@ -32,6 +32,7 @@
           <label class="button button-secondary import-button" for="importFile">Importeer reservekopie</label>
           <input id="importFile" type="file" accept="application/json,.json" hidden>
         </div>
+        <p class="field-hint puzzle-setup-hint" id="puzzleCount">0 raadsels in de reservekopie</p>
       </form>
     </section>
 
@@ -77,7 +78,15 @@
         <div class="draw-overlay-card">
           <p class="draw-overlay-kicker" id="drawOverlayKicker">De volgende naam</p>
           <p class="draw-overlay-name" id="drawOverlayName"></p>
+          <p class="draw-overlay-message" id="drawOverlayMessage" hidden></p>
+          <img class="draw-overlay-image" id="drawOverlayImage" alt="" hidden>
           <p class="draw-overlay-team" id="drawOverlayTeam"></p>
+          <p class="draw-overlay-answer" id="drawOverlayAnswer" hidden></p>
+          <div class="puzzle-team-picker" id="puzzleTeamPicker" hidden>
+            <p>Welk team riep als eerste het juiste antwoord?</p>
+            <div class="puzzle-team-buttons" id="puzzleTeamButtons"></div>
+            <button class="button button-secondary puzzle-skip-button" id="puzzleSkipButton" type="button">Niemand scoort deze ronde</button>
+          </div>
         </div>
         <div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
       </section>

@@ -22,6 +22,7 @@ const participantsList = document.getElementById("participantsList");
 const emptyParticipants = document.getElementById("emptyParticipants");
 const fullscreenButton = document.getElementById("fullscreenButton");
 const teamsBoard = document.getElementById("teamsBoard");
+const revealPanel = document.querySelector(".reveal-panel");
 const revealKicker = document.getElementById("revealKicker");
 const revealAssignment = document.getElementById("revealAssignment");
 const revealButton = document.getElementById("revealButton");
@@ -31,15 +32,29 @@ const progressText = document.getElementById("progressText");
 const drawOverlay = document.getElementById("drawOverlay");
 const drawOverlayKicker = document.getElementById("drawOverlayKicker");
 const drawOverlayName = document.getElementById("drawOverlayName");
+const drawOverlayMessage = document.getElementById("drawOverlayMessage");
+const drawOverlayImage = document.getElementById("drawOverlayImage");
+const drawOverlayAnswer = document.getElementById("drawOverlayAnswer");
 const drawOverlayTeam = document.getElementById("drawOverlayTeam");
+const puzzleTeamPicker = document.getElementById("puzzleTeamPicker");
+const puzzleTeamButtons = document.getElementById("puzzleTeamButtons");
+const puzzleSkipButton = document.getElementById("puzzleSkipButton");
+const puzzleCount = document.getElementById("puzzleCount");
 const confettiLayer = document.getElementById("confettiLayer");
 
 let roster = null;
+let puzzles = [];
 let revealQueue = [];
+let pendingPuzzles = [];
 let revealedCount = 0;
 let isSpinning = false;
+let activePuzzle = null;
+let membersSincePuzzle = 0;
+let nextPuzzleAfter = 0;
+let teamScores = Object.fromEntries(teams.map((team) => [team.id, 0]));
 let spinTimer = null;
 let completionTimer = null;
+let finalStatusFadeTimer = null;
 
 function renderSetupFields(savedRoster = null) {
   teamSetupGrid.replaceChildren();
@@ -90,12 +105,15 @@ function getRosterFromForm() {
 }
 
 function validateImportedRoster(value) {
-  if (!Array.isArray(value) || value.length !== teams.length) {
+  const teamEntries = Array.isArray(value) ? value : value?.teams;
+  const puzzleEntries = Array.isArray(value) ? [] : value?.puzzles ?? [];
+
+  if (!Array.isArray(teamEntries) || teamEntries.length !== teams.length) {
     throw new Error("Dit reservebestand bevat niet precies de vier verwachte teams.");
   }
 
   const validated = teams.map((team, index) => {
-    const entry = value[index];
+    const entry = teamEntries[index];
     if (
       !entry ||
       entry.id !== team.id ||
@@ -123,15 +141,55 @@ function validateImportedRoster(value) {
     throw new Error("In dit bestand komt een naam meerdere keren voor.");
   }
 
-  return validated;
+  if (!Array.isArray(puzzleEntries)) {
+    throw new Error("De eigenschap 'puzzles' moet een lijst zijn.");
+  }
+
+  const validatedPuzzles = puzzleEntries.map((puzzle, index) => {
+    const prompt = typeof puzzle?.prompt === "string" ? puzzle.prompt.trim() : "";
+    const image = typeof puzzle?.image === "string" ? puzzle.image.trim() : "";
+    if (
+      !puzzle ||
+      (puzzle.prompt !== undefined && typeof puzzle.prompt !== "string") ||
+      typeof puzzle.answer !== "string" ||
+      !puzzle.answer.trim() ||
+      (puzzle.image !== undefined && typeof puzzle.image !== "string") ||
+      (puzzle.points !== undefined && (!Number.isInteger(puzzle.points) || puzzle.points < 1)) ||
+      (!prompt && !image)
+    ) {
+      throw new Error(`Raadsel ${index + 1} moet een vraag of afbeelding, een antwoord en geldige punten bevatten.`);
+    }
+
+    return {
+      prompt,
+      answer: puzzle.answer.trim(),
+      image,
+      points: puzzle.points ?? 1
+    };
+  });
+
+  return { teams: validated, puzzles: validatedPuzzles };
 }
 
-function persistRoster(nextRoster) {
+function persistSetup(nextRoster, nextPuzzles) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextRoster));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ teams: nextRoster, puzzles: nextPuzzles }));
   } catch (error) {
     throw new Error(`Opslaan in deze browser is mislukt: ${error.message}`);
   }
+}
+
+function shuffleItems(items) {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const randomIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[randomIndex]] = [shuffled[randomIndex], shuffled[index]];
+  }
+  return shuffled;
+}
+
+function randomPuzzleGap() {
+  return 1 + Math.floor(Math.random() * 3);
 }
 
 function createRevealQueue(savedRoster) {
@@ -168,11 +226,26 @@ function renderTeams() {
     card.innerHTML = `
       <img class="team-flag" src="${team.flag}" alt="Vlag van ${team.name}">
       <div class="team-card-body">
-        <h2>${team.name}</h2>
+        <div class="team-card-heading">
+          <h2>${team.name}</h2>
+          <p class="team-score" id="score-${team.id}">0 punten</p>
+        </div>
         <ul class="team-members" id="members-${team.id}" aria-label="Teamleden ${team.name}"></ul>
       </div>
     `;
     teamsBoard.append(card);
+  });
+
+  updateTeamScores();
+}
+
+function updateTeamScores() {
+  teams.forEach((team) => {
+    const score = teamScores[team.id] ?? 0;
+    const scoreElement = document.getElementById(`score-${team.id}`);
+    if (scoreElement) {
+      scoreElement.textContent = `${score} ${score === 1 ? "punt" : "punten"}`;
+    }
   });
 }
 
@@ -228,18 +301,58 @@ function returnToPresentation() {
 }
 
 function showPresentation() {
+  window.clearTimeout(finalStatusFadeTimer);
+  finalStatusFadeTimer = null;
+  revealPanel.classList.remove("is-finalized");
   setupScreen.hidden = true;
   participantsScreen.hidden = true;
   showScreen.hidden = false;
+  teamScores = Object.fromEntries(teams.map((team) => [team.id, 0]));
   renderTeams();
   revealQueue = createRevealQueue(roster);
+  pendingPuzzles = shuffleItems(puzzles);
   revealedCount = 0;
+  activePuzzle = null;
+  membersSincePuzzle = 0;
+  nextPuzzleAfter = randomPuzzleGap();
   revealKicker.textContent = "Klaar voor de eerste naam?";
   revealAssignment.textContent = "De captains komen als eerste aan bod.";
-  revealButton.disabled = revealQueue.length === 0;
-  revealButton.textContent = revealQueue.length ? "Start de teamindeling" : "Er zijn nog geen namen ingevuld";
-  keyboardHint.hidden = revealQueue.length === 0;
+  keyboardHint.textContent = "De spatiebalk laat de volgende naam of het volgende raadsel verschijnen";
+  updateNextAction();
+  updatePuzzleCount();
   updateProgress();
+}
+
+function updateNextAction() {
+  if (revealedCount < revealQueue.length) {
+    revealButton.disabled = false;
+    revealButton.textContent = revealedCount === 0 ? "Start de teamindeling" : "Volgende naam";
+    setKeyboardHintVisible(true);
+    return;
+  }
+
+  if (pendingPuzzles.length > 0) {
+    revealButton.disabled = false;
+    revealButton.textContent = "Volgend raadsel";
+    setKeyboardHintVisible(true);
+    return;
+  }
+
+  revealButton.disabled = true;
+  revealButton.textContent = revealQueue.length ? "Teamindeling compleet" : "Er zijn nog geen namen ingevuld";
+  setKeyboardHintVisible(false);
+}
+
+function setKeyboardHintVisible(visible) {
+  keyboardHint.hidden = false;
+  keyboardHint.textContent = visible
+    ? "De spatiebalk laat de volgende naam of het volgende raadsel verschijnen"
+    : "";
+  keyboardHint.setAttribute("aria-hidden", String(!visible));
+}
+
+function updatePuzzleCount() {
+  puzzleCount.textContent = `${puzzles.length} ${puzzles.length === 1 ? "raadsel" : "raadsels"} in de reservekopie`;
 }
 
 function showParticipants() {
@@ -285,12 +398,24 @@ function addRevealedMember(entry) {
 }
 
 function revealNextName() {
-  if (isSpinning || revealedCount >= revealQueue.length) {
+  if (isSpinning) {
     return;
   }
 
-  if (revealButton.textContent === "Start de teamindeling") {
-    revealButton.textContent = "Volgende naam";
+  const captainsAreRevealed = revealedCount >= teams.length;
+  const namesAreRevealed = revealedCount >= revealQueue.length;
+  if (
+    captainsAreRevealed &&
+    pendingPuzzles.length > 0 &&
+    (namesAreRevealed || membersSincePuzzle >= nextPuzzleAfter)
+  ) {
+    showPuzzle(pendingPuzzles.shift());
+    return;
+  }
+
+  if (namesAreRevealed) {
+    updateNextAction();
+    return;
   }
 
   const selected = revealQueue[revealedCount];
@@ -310,7 +435,10 @@ function revealNextName() {
   revealButton.disabled = true;
   drawOverlay.hidden = false;
   drawOverlay.classList.remove("is-celebrating");
+  drawOverlay.classList.remove("is-interlude");
   drawOverlayKicker.textContent = "De volgende naam";
+  drawOverlayName.hidden = false;
+  drawOverlayMessage.hidden = true;
   drawOverlayTeam.textContent = "";
   setOverlayName(candidates[0]);
   revealKicker.textContent = selected.role === "captain" ? "De teamcaptains" : "De teamleden";
@@ -337,21 +465,100 @@ function revealNextName() {
         confettiLayer.replaceChildren();
         addRevealedMember(selected);
         revealedCount += 1;
+        if (selected.role === "member") {
+          membersSincePuzzle += 1;
+        }
         updateProgress();
         isSpinning = false;
         completionTimer = null;
-
-        if (revealedCount === revealQueue.length) {
-          revealKicker.textContent = "De teamindeling is compleet";
-          revealButton.textContent = "Alle namen zijn bekend";
-          keyboardHint.hidden = true;
-        } else {
-          revealButton.disabled = false;
-          revealButton.textContent = "Volgende naam";
+        updateNextAction();
+        if (selected.role === "member" && revealedCount === revealQueue.length) {
+          window.clearTimeout(finalStatusFadeTimer);
+          finalStatusFadeTimer = window.setTimeout(() => {
+            revealPanel.classList.add("is-finalized");
+            finalStatusFadeTimer = null;
+          }, 3000);
         }
       }, 4000);
     }
   }, interval);
+}
+
+function showPuzzle(puzzle) {
+  window.clearTimeout(finalStatusFadeTimer);
+  finalStatusFadeTimer = null;
+  revealPanel.classList.remove("is-finalized");
+  activePuzzle = puzzle;
+  isSpinning = true;
+  revealButton.disabled = true;
+  drawOverlay.hidden = false;
+  drawOverlay.classList.remove("is-celebrating");
+  drawOverlay.classList.add("is-puzzle");
+  drawOverlayKicker.textContent = "Raadsel tussendoor";
+  drawOverlayName.hidden = true;
+  drawOverlayMessage.textContent = puzzle.prompt;
+  drawOverlayMessage.hidden = !puzzle.prompt;
+  drawOverlayImage.hidden = !puzzle.image;
+  if (puzzle.image) {
+    drawOverlayImage.src = puzzle.image;
+    drawOverlayImage.alt = "Afbeelding bij het raadsel";
+  }
+  drawOverlayAnswer.hidden = true;
+  drawOverlayAnswer.textContent = "";
+  drawOverlayTeam.textContent = "";
+  puzzleTeamPicker.hidden = false;
+  puzzleTeamButtons.replaceChildren();
+
+  teams.forEach((team, index) => {
+    const button = document.createElement("button");
+    button.className = "button button-secondary";
+    button.type = "button";
+    button.textContent = `${team.name} (${index + 1})`;
+    button.addEventListener("click", () => resolvePuzzle(team));
+    puzzleTeamButtons.append(button);
+  });
+
+  revealAssignment.textContent = "Wacht op het juiste antwoord en registreer het eerste team dat het roept.";
+  revealKicker.textContent = "Raadsel tussendoor";
+}
+
+function resolvePuzzle(winningTeam) {
+  if (!activePuzzle) {
+    return;
+  }
+
+  if (winningTeam) {
+    teamScores[winningTeam.id] += activePuzzle.points;
+    updateTeamScores();
+    drawOverlayKicker.textContent = `Punt${activePuzzle.points === 1 ? "" : "en"} voor ${winningTeam.name}`;
+    drawOverlayTeam.textContent = `+${activePuzzle.points} ${activePuzzle.points === 1 ? "punt" : "punten"}`;
+    createConfetti();
+    drawOverlay.classList.add("is-celebrating");
+  } else {
+    drawOverlayKicker.textContent = "Geen punten deze ronde";
+    drawOverlayTeam.textContent = "";
+  }
+
+  puzzleTeamPicker.hidden = true;
+  drawOverlayAnswer.textContent = `Oplossing: ${activePuzzle.answer}`;
+  drawOverlayAnswer.hidden = false;
+
+  completionTimer = window.setTimeout(() => {
+    drawOverlay.hidden = true;
+    drawOverlay.classList.remove("is-celebrating", "is-puzzle");
+    drawOverlayMessage.hidden = true;
+    drawOverlayImage.hidden = true;
+    drawOverlayAnswer.hidden = true;
+    drawOverlayName.hidden = false;
+    drawOverlayTeam.textContent = "";
+    confettiLayer.replaceChildren();
+    activePuzzle = null;
+    isSpinning = false;
+    completionTimer = null;
+    membersSincePuzzle = 0;
+    nextPuzzleAfter = randomPuzzleGap();
+    updateNextAction();
+  }, 3200);
 }
 
 rosterForm.addEventListener("submit", (event) => {
@@ -360,7 +567,7 @@ rosterForm.addEventListener("submit", (event) => {
 
   try {
     roster = getRosterFromForm();
-    persistRoster(roster);
+    persistSetup(roster, puzzles);
     showPresentation();
   } catch (error) {
     formError.textContent = error.message;
@@ -370,7 +577,7 @@ rosterForm.addEventListener("submit", (event) => {
 
 exportButton.addEventListener("click", () => {
   try {
-    const data = getRosterFromForm();
+    const data = { teams: getRosterFromForm(), puzzles };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const downloadUrl = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -393,9 +600,12 @@ importFile.addEventListener("change", async () => {
 
   try {
     const data = JSON.parse(await file.text());
-    roster = validateImportedRoster(data);
+    const setup = validateImportedRoster(data);
+    roster = setup.teams;
+    puzzles = setup.puzzles;
     renderSetupFields(roster);
-    persistRoster(roster);
+    persistSetup(roster, puzzles);
+    updatePuzzleCount();
     formError.hidden = true;
   } catch (error) {
     formError.textContent = error instanceof SyntaxError
@@ -408,6 +618,7 @@ importFile.addEventListener("change", async () => {
 });
 
 revealButton.addEventListener("click", revealNextName);
+puzzleSkipButton.addEventListener("click", () => resolvePuzzle(null));
 
 fullscreenButton.addEventListener("click", async () => {
   try {
@@ -431,6 +642,12 @@ document.addEventListener("keydown", (event) => {
   ) {
     event.preventDefault();
     showPrivateSetup();
+    return;
+  }
+
+  if (activePuzzle && !puzzleTeamPicker.hidden && /^[1-4]$/.test(event.key) && !event.repeat) {
+    event.preventDefault();
+    resolvePuzzle(teams[Number(event.key) - 1]);
     return;
   }
 
@@ -459,13 +676,15 @@ renderTeams();
 try {
   const storedRoster = localStorage.getItem(STORAGE_KEY);
   if (storedRoster) {
-    roster = validateImportedRoster(JSON.parse(storedRoster));
+    const setup = validateImportedRoster(JSON.parse(storedRoster));
+    roster = setup.teams;
+    puzzles = setup.puzzles;
     revealQueue = createRevealQueue(roster);
-    revealButton.disabled = revealQueue.length === 0;
-    revealButton.textContent = revealQueue.length ? "Start de teamindeling" : "Er zijn nog geen namen ingevuld";
-    keyboardHint.hidden = revealQueue.length === 0;
+    pendingPuzzles = shuffleItems(puzzles);
+    updateNextAction();
     updateProgress();
   }
+  updatePuzzleCount();
 } catch (error) {
   formError.textContent = `De lokaal opgeslagen teamindeling kon niet worden geladen: ${error.message}`;
   formError.hidden = false;
