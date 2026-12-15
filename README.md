@@ -1,6 +1,6 @@
-# SamenZijn teamloting
+# samenzijn-teamloting
 
-Een offline presentatietool voor de teamindeling van SamenZijn. De vier landenteams blijven zichtbaar; iedere klik of druk op de spatiebalk laat een naam doorrollen en onthult daarna de vooraf vastgelegde teamtoewijzing.
+Team loting tool: een offline presentatietool voor de teamindeling van SamenZijn. De vier landenteams blijven zichtbaar; iedere klik of druk op de spatiebalk laat een naam doorrollen en onthult daarna de vooraf vastgelegde teamtoewijzing.
 
 ## Starten
 
